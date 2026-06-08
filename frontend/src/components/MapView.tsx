@@ -9,6 +9,9 @@ import { getTerritoryCount, hasAnyTerritory, getCountryRanking } from "../game/m
 const MAP_SIZE = 50;
 const MAX_ACTIONS = 10;
 
+const appRef = useRef<Application | null>(null);
+const mapLayerRef = useRef<Container | null>(null);
+
 function MapView() {
   const [map, setMap] = useState(
     createMap(MAP_SIZE, MAP_SIZE)
