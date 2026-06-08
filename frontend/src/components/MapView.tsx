@@ -5,12 +5,8 @@ import { COUNTRIES, getCountryColor } from "../game/countries";
 import { hasFriendlyNeighbor } from "../game/mechanics/neighbors";
 import { getTerritoryCount, hasAnyTerritory, getCountryRanking } from "../game/mechanics/territory";
 
-
 const MAP_SIZE = 50;
 const MAX_ACTIONS = 10;
-
-const appRef = useRef<Application | null>(null);
-const mapLayerRef = useRef<Container | null>(null);
 
 function MapView() {
   const [map, setMap] = useState(
