@@ -1,46 +1,25 @@
 import type { Cell } from "../types";
 import type { Dispatch, SetStateAction } from "react";
+import type { NationGold } from "../types/NationGold";
 
 import { useEffect, useRef } from "react";
 import { Application, Container } from "pixi.js";
 
 import { drawMap } from "./drawMap";
 import { drawHover } from "./hover";
-
 import { handleWheel } from "./handlers/handleWheel";
 import { onPointerDown, onPointerUp, handleDrag } from "./handlers/handleDrag";
 
-import { attackCell } from "../actions/attackCell";
-import { captureCell } from "../actions/captureCell";
-
-import { CAPTURE_COST, ATTACK_COST } from "../config/economy";
-
-import type { NationGold } from "../types/NationGold";
-
-import {
-    PLAYER_COUNTRY,
-    CELL_SIZE,
-    MIN_ZOOM,
-    MAX_ZOOM,
-    ZOOM_STEP,
-} from "../config/gameConfig";
+import { getCellCoordsFromEvent } from "../utils/mapCoords";
+import { useRefSync } from "../../hooks/useRefSync";
+import { useMapActions } from "../../hooks/useMapActions";
 
 type Props = {
     map: Cell[][];
     setMap: Dispatch<SetStateAction<Cell[][]>>;
-
-    setHoveredCell: Dispatch<
-        SetStateAction<{
-            x: number;
-            y: number;
-            owner: string | null;
-            hp: number;
-        } | null>
-    >;
-
+    setHoveredCell: Dispatch<SetStateAction<any>>;
     moves: number;
     setMoves: Dispatch<SetStateAction<number>>;
-
     nationGold: NationGold;
     setNationGold: Dispatch<SetStateAction<NationGold>>;
 };
@@ -58,349 +37,162 @@ export default function PixiMap({
     const appRef = useRef<Application | null>(null);
     const mapLayerRef = useRef<Container | null>(null);
     const hoverLayerRef = useRef<Container | null>(null);
-    const mapRef = useRef(map);
-    const movesRef = useRef(moves);
-    const nationGoldRef = useRef(nationGold);
 
-    const hoveredPositionRef =
-        useRef<{
-            x: number;
-            y: number;
-        } | null>(null);
+    // Синхронизация стейтов с рефами
+    const mapRef = useRefSync(map);
+    const movesRef = useRefSync(moves);
+    const nationGoldRef = useRefSync(nationGold);
 
+    const hoveredPositionRef = useRef<{ x: number; y: number } | null>(null);
     const isDraggingRef = useRef(false);
+    const lastMousePositionRef = useRef({ x: 0, y: 0 });
 
-    const lastMousePositionRef =
-        useRef({
-            x: 0,
-            y: 0,
-        });
+    // Подключаем наш кастомный хук действий
+    const { handleCapture, handleAttack } = useMapActions({
+        movesRef,
+        nationGoldRef,
+        setMap,
+        setMoves,
+        setNationGold,
+        setHoveredCell,
+    });
 
     useEffect(() => {
-        let app: Application;
-
+        let isDestroyed = false;
         const preventContextMenu = (e: MouseEvent) => e.preventDefault();
 
         const init = async () => {
-            app = new Application();
-
-            appRef.current = app;
-
+            const app = new Application();
+            
             await app.init({
                 width: 800,
                 height: 600,
                 background: "#111827",
             });
 
-            app.stage.eventMode = "static";
-
-            app.stage.on("pointerdown", (event) =>
-                onPointerDown(
-                    event,
-                    isDraggingRef,
-                    lastMousePositionRef
-                )
-            );
-
-            app.stage.on(
-                "pointermove",
-                (event) => {
-                    const mapLayer =
-                        mapLayerRef.current;
-
-                    if (!mapLayer) {
-                        return;
-                    }
-
-                    // ------------------
-                    // Drag карты
-                    // ------------------
-
-                    handleDrag(
-                        event,
-                        mapLayer,
-                        hoverLayerRef.current,
-                        isDraggingRef,
-                        lastMousePositionRef
-                    );
-
-                    // ------------------
-                    // Hover клетки
-                    // ------------------
-
-                    const worldX =
-                        (event.global.x - mapLayer.x) /
-                        mapLayer.scale.x;
-
-                    const worldY =
-                        (event.global.y - mapLayer.y) /
-                        mapLayer.scale.y;
-
-                    const cellX = Math.floor(
-                        worldX / CELL_SIZE
-                    );
-
-                    const cellY = Math.floor(
-                        worldY / CELL_SIZE
-                    );
-
-                    const prev = hoveredPositionRef.current;
-
-                    if (
-                        prev &&
-                        prev.x === cellX &&
-                        prev.y === cellY
-                    ) {
-                        return;
-                    }
-
-                    hoveredPositionRef.current = {
-                        x: cellX,
-                        y: cellY,
-                    };
-
-                    if (hoverLayerRef.current) {
-                        drawHover(
-                            hoverLayerRef.current,
-                            mapRef.current,
-                            cellX,
-                            cellY,
-                            setHoveredCell
-                        );
-                    }
-                }
-            );
-
-            app.stage.on(
-                "pointerup",
-                () => onPointerUp(isDraggingRef)
-            );
-
-            app.stage.on(
-                "pointerupoutside",
-                () => onPointerUp(isDraggingRef)
-            );
-
-            app.canvas.addEventListener("wheel", (event) => {
-                const mapLayer = mapLayerRef.current;
-
-                if (!mapLayer) {
-                    return;
-                }
-
-                handleWheel(
-                    event,
-                    mapLayer,
-                    hoverLayerRef.current
-                );
-            });
-
-            app.stage.on(
-                "pointertap",
-                (event) => {
-                    const mouseEvent =
-                        event.nativeEvent as PointerEvent;
-
-                    if (mouseEvent.button !== 0) {
-                        return;
-                    }
-
-                    const mapLayer =
-                        mapLayerRef.current;
-
-                    if (!mapLayer) {
-                        return;
-                    }
-
-                    if (movesRef.current <= 0) {
-                        alert(
-                            "У вас закончились ходы"
-                        );
-                        return;
-                    }
-
-                    if (nationGoldRef.current[PLAYER_COUNTRY] < CAPTURE_COST) {
-                        alert("Недостаточно золота");
-                        return;
-                    }
-
-                    const worldX =
-                        (event.global.x - mapLayer.x) /
-                        mapLayer.scale.x;
-
-                    const worldY =
-                        (event.global.y - mapLayer.y) /
-                        mapLayer.scale.y;
-
-                    const cellX = Math.floor(
-                        worldX / CELL_SIZE
-                    );
-
-                    const cellY = Math.floor(
-                        worldY / CELL_SIZE
-                    );
-
-                    setMap((prevMap) => {
-
-                        const result = captureCell(
-                            prevMap,
-                            cellX,
-                            cellY
-                        );
-
-                        if (!result) {
-                            alert("Можно захватывать только соседние клетки");
-                            return prevMap;
-                        }
-
-                        setMoves(current =>
-                            Math.max(0, current - 1)
-                        );
-
-                        setNationGold(result.nationGold);
-
-                        setHoveredCell(result.hoveredCell);
-
-                        return result.map;
-                    });
-                }
-            );
-
-            app.stage.on(
-                "rightclick",
-                (event) => {
-                    const mapLayer =
-                        mapLayerRef.current;
-
-                    if (!mapLayer) {
-                        return;
-                    }
-
-                    if (movesRef.current <= 0) {
-                        alert(
-                            "У вас закончились ходы"
-                        );
-                        return;
-                    }
-
-                    if (nationGoldRef.current[PLAYER_COUNTRY] < ATTACK_COST) {
-                        alert("Недостаточно золота");
-                        return;
-                    }
-
-                    const worldX =
-                        (event.global.x - mapLayer.x) /
-                        mapLayer.scale.x;
-
-                    const worldY =
-                        (event.global.y - mapLayer.y) /
-                        mapLayer.scale.y;
-
-                    const cellX = Math.floor(
-                        worldX / CELL_SIZE
-                    );
-
-                    const cellY = Math.floor(
-                        worldY / CELL_SIZE
-                    );
-
-                    setMap(prevMap => {
-
-                        const result = attackCell(
-                            prevMap,
-                            cellX,
-                            cellY,
-                            nationGoldRef.current
-                        );
-
-                        if (!result) {
-                            return prevMap;
-                        }
-
-                        setMoves(m => Math.max(0, m - 1));
-
-                        setNationGold(result.nationGold);
-
-                        setHoveredCell(result.hoveredCell);
-
-                        if (result.destroyedNation) {
-                            alert(result.destroyedNation + " потеряла столицу!");
-                        }
-
-                        return result.map;
-                    });
-                }
-            );
-
-            const mapLayer = new Container();
-
-            mapLayerRef.current = mapLayer;
-
-            app.stage.addChild(mapLayer);
-
-            const hoverLayer = new Container();
-
-            hoverLayerRef.current = hoverLayer;
-
-            app.stage.addChild(hoverLayer);
-
-            if (mapLayerRef.current) {
-                drawMap(mapLayer, map);
-            }
-
-            if (!containerRef.current) {
+            // Если компонент успел размонтироваться, пока инициализировался Pixi
+            if (isDestroyed) {
+                app.destroy(true);
                 return;
             }
 
-            containerRef.current.innerHTML = "";
+            appRef.current = app;
+            app.stage.eventMode = "static";
 
-            containerRef.current.appendChild(
-                app.canvas
+            // --- Слои ---
+            const mapLayer = new Container();
+            const hoverLayer = new Container();
+            mapLayerRef.current = mapLayer;
+            hoverLayerRef.current = hoverLayer;
+
+            app.stage.addChild(mapLayer);
+            app.stage.addChild(hoverLayer);
+
+            // --- События мыши / драга ---
+            app.stage.on("pointerdown", (e) =>
+                onPointerDown(e, isDraggingRef, lastMousePositionRef)
             );
+            app.stage.on("pointerup", () => onPointerUp(isDraggingRef));
+            app.stage.on("pointerupoutside", () => onPointerUp(isDraggingRef));
+
+            app.stage.on("pointermove", (event) => {
+                if (!mapLayerRef.current) return;
+
+                handleDrag(
+                    event,
+                    mapLayerRef.current,
+                    hoverLayerRef.current,
+                    isDraggingRef,
+                    lastMousePositionRef
+                );
+
+                const { cellX, cellY } = getCellCoordsFromEvent(
+                    event.global,
+                    mapLayerRef.current
+                );
+                const prev = hoveredPositionRef.current;
+
+                if (prev && prev.x === cellX && prev.y === cellY) return;
+
+                hoveredPositionRef.current = { x: cellX, y: cellY };
+
+                if (hoverLayerRef.current) {
+                    drawHover(
+                        hoverLayerRef.current,
+                        mapRef.current,
+                        cellX,
+                        cellY,
+                        setHoveredCell
+                    );
+                }
+            });
+
+            app.canvas.addEventListener("wheel", (event) => {
+                if (mapLayerRef.current) {
+                    handleWheel(
+                        event,
+                        mapLayerRef.current,
+                        hoverLayerRef.current
+                    );
+                }
+            });
+
+            // --- Игровые клики ---
+            app.stage.on("pointertap", (event) => {
+                const mouseEvent = event.nativeEvent as PointerEvent;
+                if (mouseEvent.button !== 0 || !mapLayerRef.current) return;
+
+                const { cellX, cellY } = getCellCoordsFromEvent(
+                    event.global,
+                    mapLayerRef.current
+                );
+                handleCapture(cellX, cellY);
+            });
+
+            app.stage.on("rightclick", (event) => {
+                if (!mapLayerRef.current) return;
+
+                const { cellX, cellY } = getCellCoordsFromEvent(
+                    event.global,
+                    mapLayerRef.current
+                );
+                handleAttack(cellX, cellY);
+            });
+
+            // Первичный рендер карты и монтирование канваса
+            drawMap(mapLayer, mapRef.current);
+
+            if (containerRef.current) {
+                containerRef.current.innerHTML = "";
+                containerRef.current.appendChild(app.canvas);
+            }
 
             app.canvas.addEventListener("contextmenu", preventContextMenu);
-
-        }; // <-- закрывается init()
+        };
 
         init();
 
         return () => {
+            isDestroyed = true;
             if (appRef.current) {
-
                 appRef.current.canvas.removeEventListener(
                     "contextmenu",
                     preventContextMenu
                 );
-
                 appRef.current.destroy(true);
                 appRef.current = null;
             }
-
             mapLayerRef.current = null;
             hoverLayerRef.current = null;
         };
-
     }, []);
 
-    useEffect(() => {
-        mapRef.current = map;
-    }, [map]);
-
-    useEffect(() => {
-        movesRef.current = moves;
-    }, [moves]);
-
+    // Ре-рендер карты при изменении массива map
     useEffect(() => {
         if (mapLayerRef.current) {
             drawMap(mapLayerRef.current, map);
         }
     }, [map]);
 
-    useEffect(() => {
-        nationGoldRef.current = nationGold;
-    }, [nationGold]);
-
-    return (
-        <div ref={containerRef}></div>
-    );
+    return <div ref={containerRef} />;
 }
