@@ -1,24 +1,14 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# Игнорируем тяжелую папку со скачанными библиотеками
+node_modules/
 
-node_modules
-dist
-dist-ssr
-*.local
+# Игнорируем папку с готовой сборкой
+dist/
+build/
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+# Игнорируем кэш сборщиков
+.vite/
+*.tsbuildinfo
+
+# Игнорируем системные файлы OS
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db

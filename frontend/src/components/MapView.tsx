@@ -124,13 +124,10 @@ function MapView() {
     const nationInfo =
       getNationStatus(territoryPercent);
 
-    /*return (
+    return (
       nationInfo.recoveryHours *
-      60 *
-      60 *
       1000
-    );*/
-    return 10000;
+    );
   };
 
   const startRecoveryTimer = () => {

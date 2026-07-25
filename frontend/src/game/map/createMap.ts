@@ -11,17 +11,19 @@ export function createMap(width: number, height: number): Cell[][] {
         owner: null,
         hp: 5,
         lastAttacker: null,
+        isCapital: false,
       });
     }
     map.push(row);
   }
 
-  for (let y = 10; y < 20; y++) {
-    for (let x = 10; x < 20; x++) {
+  for (let y = 13; y < 18; y++) {
+    for (let x = 13; x < 18; x++) {
       map[y][x] = {
         owner: "RU",
         hp: 5,
         lastAttacker: null,
+        isCapital: false,
       };
     }
   }
@@ -32,6 +34,7 @@ export function createMap(width: number, height: number): Cell[][] {
         owner: "US",
         hp: 5,
         lastAttacker: null,
+        isCapital: false,
       };
     }
   }
@@ -42,9 +45,14 @@ export function createMap(width: number, height: number): Cell[][] {
         owner: "DE",
         hp: 5,
         lastAttacker: null,
+        isCapital: false,
       };
     }
   }
+
+  map[15][15].isCapital = true; // RU
+  map[32][32].isCapital = true; // US
+  map[42][12].isCapital = true; // DE
 
   return map;
 }
