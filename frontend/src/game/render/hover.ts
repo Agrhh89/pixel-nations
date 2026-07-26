@@ -1,5 +1,5 @@
 import { Container, Graphics } from "pixi.js";
-import type { Cell } from "../types";
+import type { Cell, HoveredCell } from "../types";
 import { CELL_SIZE } from "@/game/config";
 
 export function drawHover(
@@ -7,7 +7,7 @@ export function drawHover(
     map: Cell[][],
     x: number,
     y: number,
-    setHoveredCell: (cell: { x: number; y: number; owner: string | null; hp: number } | null) => void
+    setHoveredCell: (cell: HoveredCell | null) => void
 ) {
     container.removeChildren();
 
@@ -20,7 +20,13 @@ export function drawHover(
     const cell = map[y][x];
 
     // Обновляем React-состояние (покажет плашку слева)
-    setHoveredCell({ x, y, owner: cell.owner, hp: cell.hp });
+    setHoveredCell({
+        x,
+        y,
+        owner: cell.owner,
+        hp: cell.hp,
+        shieldUntil: cell.shieldUntil,
+    });
 
     // Рисуем белую обводку поверх клетки
     const g = new Graphics();

@@ -1,47 +1,21 @@
-import type { Cell } from "../types";
-
-import { PLAYER_COUNTRY, PIXEL_HP, CAPTURE_COST } from "@/game/config"
-
+import type { Cell, GameEvent } from "@/game/types";
+import { PLAYER_COUNTRY, PIXEL_HP, CAPTURE_COST } from "@/game/config";
 import { canCaptureCell } from "../rules/canCaptureCell";
 
-type CaptureResult = {
+export type CaptureResult = {
     map: Cell[][];
     movesSpent: boolean;
     goldSpent: number;
-    hoveredCell: {
-        x: number;
-        y: number;
-        owner: string |null;
-        hp: number;
-    };
+    hoveredCell: { x: number; y: number; owner: string | null; hp: number };
+    event?: GameEvent;
 };
 
-export function captureCell(
-    map: Cell[][],
-    x: number,
-    y: number
-): CaptureResult | null {
-
-    const newMap = map.map(row =>
-        row.map(cell => ({ ...cell }))
-    );
-
+export function captureCell(map: Cell[][], x: number, y: number): CaptureResult | null {
+    const newMap = map.map((row) => row.map((cell) => ({ ...cell })));
     const cell = newMap[y]?.[x];
 
-    if (!cell) {
-        return null;
-    }
-
-    if (
-        !canCaptureCell(
-            map,
-            x,
-            y,
-            PLAYER_COUNTRY
-        )
-    ) {
-        return null;
-    }
+    if (!cell) return null;
+    if (!canCaptureCell(map, x, y, PLAYER_COUNTRY)) return null;
 
     cell.owner = PLAYER_COUNTRY;
     cell.hp = PIXEL_HP;
@@ -51,11 +25,7 @@ export function captureCell(
         map: newMap,
         movesSpent: true,
         goldSpent: CAPTURE_COST,
-        hoveredCell: {
-            x,
-            y,
-            owner: PLAYER_COUNTRY,
-            hp: PIXEL_HP,
-        },
+        hoveredCell: { x, y, owner: PLAYER_COUNTRY, hp: PIXEL_HP },
+        event: { type: 'capture', country: PLAYER_COUNTRY, x, y, timestamp: Date.now() },
     };
 }

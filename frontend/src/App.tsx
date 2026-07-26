@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
+import type { AbilityType } from "@/game/abilities/config";
 
 import { useGameEngine } from "@/game/engine/useGameEngine";
 import { MAX_MOVES, PIXEL_HP } from "@/game/config";
+import { clearGame } from "@/game/engine/useGameSave";
 
 import PixiMap from "@/game/render/PixiMap";
 import GameHud from "@/game/ui/GameHud";
+import EventLog from "@/game/ui/EventLog";
+import AbilityPanel from "@/game/ui/AbilityPanel";
 
 function App() {
     const engine = useGameEngine();
@@ -14,17 +18,42 @@ function App() {
         y: number;
         owner: string | null;
         hp: number;
+        shieldUntil?: number;
     } | null>(null);
 
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-    // Авто-скрытие info через 2.5 секунды
     useEffect(() => {
         if (!infoMsg) return;
         const id = setTimeout(() => setInfoMsg(null), 2500);
         return () => clearTimeout(id);
     }, [infoMsg]);
+
+    const handleNewGame = () => {
+        if (confirm("Начать новую игру? Текущий прогресс будет удалён.")) {
+            clearGame();
+            window.location.reload();
+        }
+    };
+
+    const handleAbilityActivate = (type: AbilityType) => {
+        if (type === 'blitz') {
+            const res = engine.activateBlitz();
+            if (res.message) {
+                res.success ? setInfoMsg(res.message) : setErrorMsg(res.message);
+            }
+        } else {
+            engine.selectAbility(type);
+        }
+    };
+
+    const handleAbilityUse = (x: number, y: number) => {
+        const res = engine.useAbilityOnCell(x, y);
+        if (res.message) {
+            res.success ? setInfoMsg(res.message) : setErrorMsg(res.message);
+        }
+    };
 
     return (
         <>
@@ -35,9 +64,20 @@ function App() {
                 territoryPercent={engine.territoryPercent}
                 nationName={engine.nationName}
                 gold={engine.playerGold}
+                nextMoveAt={engine.nextMoveAt}
+                nextIncomeAt={engine.nextIncomeAt}
+                incomeBreakdown={engine.incomeBreakdown}
             />
 
-            {/* Ошибка */}
+            <button onClick={handleNewGame} style={{
+                position: "absolute", top: 10, left: 250,
+                background: "#374151", color: "white", border: "none",
+                padding: "8px 16px", borderRadius: 6, cursor: "pointer",
+                fontFamily: "Arial, sans-serif", fontSize: 14, zIndex: 100,
+            }}>
+                🔄 Новая игра
+            </button>
+
             {errorMsg && (
                 <div style={{
                     position: "absolute", top: 10, right: 10,
@@ -56,7 +96,6 @@ function App() {
                 </div>
             )}
 
-            {/* Инфо (атака/лечение) */}
             {infoMsg && (
                 <div style={{
                     position: "absolute", top: 10, right: 10,
@@ -69,7 +108,6 @@ function App() {
                 </div>
             )}
 
-            {/* Плашка при наведении */}
             {hoveredCell && (
                 <div style={{
                     position: "absolute", top: 160, left: 10,
@@ -80,8 +118,23 @@ function App() {
                     <div>Клетка: {hoveredCell.x}, {hoveredCell.y}</div>
                     <div>Владелец: {hoveredCell.owner ?? "Нет"}</div>
                     <div>HP: {hoveredCell.hp} / {PIXEL_HP}</div>
+
+                    {hoveredCell.shieldUntil && hoveredCell.shieldUntil > Date.now() && (
+                        <div style={{ color: "#60a5fa", marginTop: 4 }}>
+                            🛡️ Щит активен
+                        </div>
+                    )}
                 </div>
             )}
+
+            <EventLog events={engine.events} />
+
+            <AbilityPanel
+                cooldowns={engine.cooldowns}
+                activeAbility={engine.activeAbility}
+                gold={engine.playerGold}
+                onActivate={handleAbilityActivate}
+            />
 
             <PixiMap
                 map={engine.map}
@@ -93,6 +146,11 @@ function App() {
                 setNationGold={engine.setNationGold}
                 onError={setErrorMsg}
                 onInfo={setInfoMsg}
+                onEvent={engine.addEvent}
+                activeAbility={engine.activeAbility}
+                onAbilityUse={handleAbilityUse}
+                blitzActive={engine.buffs.blitz}
+                onBlitzConsumed={engine.consumeBlitz}
             />
         </>
     );

@@ -1,8 +1,9 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { Cell, NationGold } from "@/game/types";
+import type { Cell, GameEvent, NationGold, HoveredCell } from "@/game/types";
+import type { AbilityType } from "@/game/abilities/config";
 
 import { useEffect, useRef } from "react";
-import { Application, Container } from "pixi.js";
+import { Application, Container, Graphics } from "pixi.js";
 
 import { drawMap } from "./drawMap";
 import { drawHover } from "./hover";
@@ -13,16 +14,23 @@ import { getCellCoordsFromEvent } from "../utils/mapCoords";
 import { useRefSync } from "../../hooks/useRefSync";
 import { useMapActions } from "../../hooks/useMapActions";
 
+import { flashCell, pulseCell, fadeInCell } from "./animations";
+
 type Props = {
   map: Cell[][];
   setMap: Dispatch<SetStateAction<Cell[][]>>;
-  setHoveredCell: Dispatch<SetStateAction<{ x: number; y: number; owner: string | null; hp: number } | null>>;
+  setHoveredCell: Dispatch<SetStateAction<HoveredCell | null>>;
   moves: number;
   setMoves: Dispatch<SetStateAction<number>>;
   nationGold: NationGold;
   setNationGold: Dispatch<SetStateAction<NationGold>>;
   onError: (msg: string) => void;
   onInfo?: (msg: string) => void;
+  onEvent?: (event: GameEvent) => void;
+  activeAbility?: AbilityType | null;
+  onAbilityUse?: (x: number, y: number) => void;
+  blitzActive?: boolean;
+  onBlitzConsumed?: () => void;
 };
 
 export default function PixiMap({
@@ -35,6 +43,11 @@ export default function PixiMap({
   setNationGold,
   onError,
   onInfo,
+  onEvent,
+  activeAbility,
+  onAbilityUse,
+  blitzActive,
+  onBlitzConsumed,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<Application | null>(null);
@@ -48,10 +61,11 @@ export default function PixiMap({
   const hoveredPositionRef = useRef<{ x: number; y: number } | null>(null);
   const isDraggingRef = useRef(false);
   const lastMousePositionRef = useRef({ x: 0, y: 0 });
-
-  // ✅ Рефы для отличия клика от драга — на уровне компонента!
   const hasDraggedRef = useRef(false);
   const lastButtonRef = useRef<number>(0);
+
+  const cellGraphicsRef = useRef<Graphics[][]>([]);
+  const prevMapRef = useRef<Cell[][]>([]);
 
   const { handleCapture, handleAttack } = useMapActions({
     movesRef,
@@ -62,6 +76,9 @@ export default function PixiMap({
     setHoveredCell,
     onError,
     onInfo,
+    onEvent,
+    blitzActive,
+    onBlitzConsumed,
   });
 
   useEffect(() => {
@@ -93,14 +110,12 @@ export default function PixiMap({
       app.stage.addChild(mapLayer);
       app.stage.addChild(hoverLayer);
 
-      // --- Нажатие мыши (любая кнопка) ---
       app.stage.on("pointerdown", (e: any) => {
         hasDraggedRef.current = false;
         lastButtonRef.current = e.button;
         onPointerDown(e, isDraggingRef, lastMousePositionRef);
       });
 
-      // --- Отпускание мыши ---
       app.stage.on("pointerup", (e: any) => {
         onPointerUp(isDraggingRef);
 
@@ -129,7 +144,6 @@ export default function PixiMap({
         onPointerUp(isDraggingRef);
       });
 
-      // --- Движение мыши ---
       app.stage.on("pointermove", (event: any) => {
         if (!mapLayerRef.current) return;
 
@@ -172,7 +186,21 @@ export default function PixiMap({
         }
       });
 
-      // --- Колёсико ---
+      app.stage.on("pointertap", (event: any) => {
+        if (!mapLayerRef.current) return;
+        const { cellX, cellY } = getCellCoordsFromEvent(event.global, mapLayerRef.current);
+        if (
+          cellY < 0 || cellY >= mapRef.current.length ||
+          cellX < 0 || cellX >= mapRef.current[0].length
+        ) return;
+
+        if (activeAbility) {
+          onAbilityUse?.(cellX, cellY);
+        } else {
+          handleCapture(cellX, cellY);
+        }
+      });
+
       app.canvas.addEventListener("wheel", (event: WheelEvent) => {
         if (mapLayerRef.current) {
           handleWheel(
@@ -183,7 +211,6 @@ export default function PixiMap({
         }
       });
 
-      // --- Первая отрисовка ---
       drawMap(mapLayer, mapRef.current);
 
       if (containerRef.current) {
@@ -211,12 +238,41 @@ export default function PixiMap({
     };
   }, []);
 
-  // Обновляем клетки при изменении map
   useEffect(() => {
-    if (mapLayerRef.current) {
-      drawMap(mapLayerRef.current, map);
+    if (!mapLayerRef.current) return;
+
+    const newGraphics = drawMap(mapLayerRef.current, map);
+
+    // АНИМАЦИИ: сравниваем с предыдущим состоянием
+    if (prevMapRef.current.length > 0) {
+      for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+          const prev = prevMapRef.current[y]?.[x];
+          const curr = map[y][x];
+          if (!prev) continue;
+
+          const g = newGraphics[y][x];
+
+          // Захват клетки (owner изменился на не-null)
+          if (prev.owner !== curr.owner && curr.owner !== null) {
+            fadeInCell(g, 300);
+            flashCell(g, 250);
+          }
+          // Атака (HP уменьшилось)
+          else if (prev.hp > curr.hp) {
+            pulseCell(g, 250);
+          }
+          // Лечение (HP увеличилось)
+          else if (prev.hp < curr.hp) {
+            pulseCell(g, 250);
+          }
+        }
+      }
     }
+
+    cellGraphicsRef.current = newGraphics;
+    prevMapRef.current = map.map((row) => row.map((c) => ({ ...c })));
   }, [map]);
 
   return <div ref={containerRef} />;
-}
+} 1
