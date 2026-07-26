@@ -1,7 +1,6 @@
 import type { Cell } from "../types";
 
-import { PLAYER_COUNTRY, CELL_HP } from "../config/gameConfig";
-import { CAPTURE_COST } from "../config/economy";
+import { PLAYER_COUNTRY, PIXEL_HP, CAPTURE_COST } from "@/game/config"
 
 import { canCaptureCell } from "../rules/canCaptureCell";
 
@@ -45,7 +44,7 @@ export function captureCell(
     }
 
     cell.owner = PLAYER_COUNTRY;
-    cell.hp = CELL_HP;
+    cell.hp = PIXEL_HP;
     cell.isCapital = false;
 
     return {
@@ -56,7 +55,7 @@ export function captureCell(
             x,
             y,
             owner: PLAYER_COUNTRY,
-            hp: CELL_HP,
+            hp: PIXEL_HP,
         },
     };
 }

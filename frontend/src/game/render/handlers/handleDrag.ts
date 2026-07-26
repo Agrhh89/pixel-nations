@@ -1,59 +1,37 @@
-import { Container, FederatedPointerEvent } from "pixi.js";
-
 export function onPointerDown(
-    event: FederatedPointerEvent,
-    isDraggingRef: React.MutableRefObject<boolean>,
-    lastMousePositionRef: React.MutableRefObject<{ x: number; y: number }>
+  e: any,
+  isDraggingRef: React.MutableRefObject<boolean>,
+  lastMousePositionRef: React.MutableRefObject<{ x: number; y: number }>
 ) {
-    const mouseEvent = event.nativeEvent as PointerEvent;
-
-    if (mouseEvent.button !== 1) {
-        return;
-    }
-
-    isDraggingRef.current = true;
-
-    lastMousePositionRef.current = {
-        x: event.global.x,
-        y: event.global.y,
-    };
+  isDraggingRef.current = true;
+  lastMousePositionRef.current = { x: e.global.x, y: e.global.y };
 }
 
 export function onPointerUp(
-    isDraggingRef: React.MutableRefObject<boolean>
+  isDraggingRef: React.MutableRefObject<boolean>
 ) {
-    isDraggingRef.current = false;
+  isDraggingRef.current = false;
 }
 
 export function handleDrag(
-    event: FederatedPointerEvent,
-    mapLayer: Container,
-    hoverLayer: Container | null,
-    isDraggingRef: React.MutableRefObject<boolean>,
-    lastMousePositionRef: React.MutableRefObject<{ x: number; y: number }>
+  event: any,
+  mapLayer: any,
+  hoverLayer: any,
+  isDraggingRef: React.MutableRefObject<boolean>,
+  lastMousePositionRef: React.MutableRefObject<{ x: number; y: number }>
 ) {
-    if (!isDraggingRef.current) {
-        return;
-    }
+  if (!isDraggingRef.current || !mapLayer) return;
 
-    const dx =
-        event.global.x -
-        lastMousePositionRef.current.x;
+  const dx = event.global.x - lastMousePositionRef.current.x;
+  const dy = event.global.y - lastMousePositionRef.current.y;
 
-    const dy =
-        event.global.y -
-        lastMousePositionRef.current.y;
+  mapLayer.x += dx;
+  mapLayer.y += dy;
 
-    mapLayer.x += dx;
-    mapLayer.y += dy;
+  if (hoverLayer) {
+    hoverLayer.x += dx;
+    hoverLayer.y += dy;
+  }
 
-    if (hoverLayer) {
-        hoverLayer.x += dx;
-        hoverLayer.y += dy;
-    }
-
-    lastMousePositionRef.current = {
-        x: event.global.x,
-        y: event.global.y,
-    };
+  lastMousePositionRef.current = { x: event.global.x, y: event.global.y };
 }

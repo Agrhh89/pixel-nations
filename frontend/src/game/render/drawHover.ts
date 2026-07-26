@@ -2,7 +2,8 @@ import { Graphics, Container } from "pixi.js";
 
 import type { Cell } from "../types";
 
-import { CELL_SIZE, PLAYER_COUNTRY } from "../config/gameConfig";
+import { CELL_SIZE, PLAYER_COUNTRY } from "@/game/config";
+
 import { getHoverColor } from "../rules/getHoverColor";
 
 export function drawHover(

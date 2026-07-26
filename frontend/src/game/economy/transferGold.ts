@@ -1,4 +1,4 @@
-import type { NationGold } from "../types/NationGold";
+import type { NationGold } from "@/game/types";
 
 export function transferGold(
     nationGold: NationGold,

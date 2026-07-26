@@ -1,1 +1,0 @@
-export type NationGold = Record<string, number>;

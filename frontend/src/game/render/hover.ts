@@ -1,61 +1,30 @@
+import { Container, Graphics } from "pixi.js";
 import type { Cell } from "../types";
-import type { Container } from "pixi.js";
-
-import { Graphics } from "pixi.js";
-
-import { CELL_SIZE, PLAYER_COUNTRY } from "../config/gameConfig";
-import { getHoverColor } from "../rules/getHoverColor";
+import { CELL_SIZE } from "@/game/config";
 
 export function drawHover(
-    hoverLayer: Container,
+    container: Container,
     map: Cell[][],
-    cellX: number,
-    cellY: number,
-    setHoveredCell: (cell: {
-        x: number;
-        y: number;
-        owner: string | null;
-        hp: number;
-    } | null) => void
+    x: number,
+    y: number,
+    setHoveredCell: (cell: { x: number; y: number; owner: string | null; hp: number } | null) => void
 ) {
-    const children = hoverLayer.removeChildren();
+    container.removeChildren();
 
-    for (const child of children) {
-        child.destroy();
-    }
-
-    const cell = map[cellY]?.[cellX];
-
-    if (!cell) {
+    // Если мышь за пределами карты — убираем подсказку
+    if (y < 0 || y >= map.length || x < 0 || x >= map[0].length) {
         setHoveredCell(null);
         return;
     }
 
-    const border = new Graphics();
+    const cell = map[y][x];
 
-    border
-        .rect(
-            cellX * CELL_SIZE,
-            cellY * CELL_SIZE,
-            CELL_SIZE - 1,
-            CELL_SIZE - 1
-        )
-        .stroke({
-            color: getHoverColor(
-                map,
-                cellX,
-                cellY,
-                PLAYER_COUNTRY
-            ),
-            width: 2,
-        });
+    // Обновляем React-состояние (покажет плашку слева)
+    setHoveredCell({ x, y, owner: cell.owner, hp: cell.hp });
 
-    hoverLayer.addChild(border);
-
-    setHoveredCell({
-        x: cellX,
-        y: cellY,
-        owner: cell.owner,
-        hp: cell.hp,
-    });
+    // Рисуем белую обводку поверх клетки
+    const g = new Graphics();
+    g.rect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+    g.stroke({ width: 2, color: 0xffffff });
+    container.addChild(g);
 }

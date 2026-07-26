@@ -1,30 +1,37 @@
-import { Container } from "pixi.js";
-
-import { MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from "../../config/gameConfig";
+import { MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from "@/game/config";
 
 export function handleWheel(
-    event: WheelEvent,
-    mapLayer: Container,
-    hoverLayer: Container | null
+  event: WheelEvent,
+  mapLayer: any,
+  hoverLayer: any
 ) {
-    event.preventDefault();
+  event.preventDefault();
 
-    const currentScale = mapLayer.scale.x;
+  const oldScale = mapLayer.scale.x;
+  const direction = event.deltaY > 0 ? -1 : 1;
+  const newScale = Math.max(
+    MIN_ZOOM,
+    Math.min(MAX_ZOOM, oldScale + direction * ZOOM_STEP)
+  );
 
-    let newScale = currentScale;
+  // Координаты мыши относительно canvas
+  const mouseX = event.offsetX;
+  const mouseY = event.offsetY;
 
-    if (event.deltaY < 0) {
-        newScale += ZOOM_STEP;
-    } else {
-        newScale -= ZOOM_STEP;
-    }
+  // Где находится точка под мышью в локальных координатах карты ДО зума
+  const localX = (mouseX - mapLayer.x) / oldScale;
+  const localY = (mouseY - mapLayer.y) / oldScale;
 
-    newScale = Math.max(
-        MIN_ZOOM,
-        Math.min(MAX_ZOOM, newScale)
-    );
+  // Применяем масштаб
+  mapLayer.scale.set(newScale);
+  if (hoverLayer) hoverLayer.scale.set(newScale);
 
-    mapLayer.scale.set(newScale);
+  // Сдвигаем карту, чтобы эта же точка осталась под мышью
+  mapLayer.x = mouseX - localX * newScale;
+  mapLayer.y = mouseY - localY * newScale;
 
-    hoverLayer?.scale.set(newScale);
+  if (hoverLayer) {
+    hoverLayer.x = mapLayer.x;
+    hoverLayer.y = mapLayer.y;
+  }
 }

@@ -1,8 +1,7 @@
 import type { Cell } from "../types";
-import type { NationGold } from "../types/NationGold";
+import type { NationGold } from "@/game/types";
 
-import { PLAYER_COUNTRY, CELL_HP } from "../config/gameConfig";
-import { ATTACK_COST } from "../config/economy";
+import { PLAYER_COUNTRY, PIXEL_HP, ATTACK_COST } from "@/game/config";
 
 import { canAttackCell } from "../rules/canAttackCell";
 import { destroyNation } from "../rules/destroyNation";
@@ -79,7 +78,7 @@ export function attackCell(
             );
 
             destroyedMap[y][x].owner = PLAYER_COUNTRY;
-            destroyedMap[y][x].hp = CELL_HP;
+            destroyedMap[y][x].hp = PIXEL_HP;
             destroyedMap[y][x].isCapital = false;
 
             return {
@@ -92,13 +91,13 @@ export function attackCell(
                     x,
                     y,
                     owner: PLAYER_COUNTRY,
-                    hp: CELL_HP,
+                    hp: PIXEL_HP,
                 },
             };
         }
 
         cell.owner = PLAYER_COUNTRY;
-        cell.hp = CELL_HP;
+        cell.hp = PIXEL_HP;
         cell.isCapital = false;
     }
 

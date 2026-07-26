@@ -14,14 +14,7 @@ export const hasFriendlyNeighbor = (
   country: string,
   mapSize: number
 ) => {
-  const directions = [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
-  ];
-
-  for (const [dx, dy] of directions) {
+  for (const [dx, dy] of DIRECTIONS) {
     const nx = x + dx;
     const ny = y + dy;
 
@@ -29,15 +22,11 @@ export const hasFriendlyNeighbor = (
       nx >= 0 &&
       nx < mapSize &&
       ny >= 0 &&
-      ny < mapSize
+      ny < mapSize &&
+      map[ny][nx].owner === country
     ) {
-      if (
-        map[ny][nx].owner === country
-      ) {
-        return true;
-      }
+      return true;
     }
   }
-
   return false;
 };

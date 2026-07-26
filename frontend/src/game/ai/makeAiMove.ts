@@ -1,14 +1,10 @@
 import type { Cell } from "../types";
-import type { NationGold } from "../types/NationGold";
+import type { NationGold } from "@/game/types";
 
 import { canCaptureCell } from "../rules/canCaptureCell";
 import { getAiAttackTargets } from "./getAiAttackTargets";
 
-import { CELL_HP } from "../config/gameConfig";
-import {
-    CAPTURE_COST,
-    ATTACK_COST,
-} from "../config/economy";
+import { PIXEL_HP, CAPTURE_COST, ATTACK_COST } from "@/game/config";
 
 export function makeAiMove(
     map: Cell[][],
@@ -55,7 +51,7 @@ export function makeAiMove(
 
         if (cell.hp <= 0) {
             cell.owner = nation;
-            cell.hp = CELL_HP;
+            cell.hp = PIXEL_HP;
             cell.isCapital = false;
         }
 
@@ -141,7 +137,7 @@ export function makeAiMove(
         ];
 
     cell.owner = nation;
-    cell.hp = CELL_HP;
+    cell.hp = PIXEL_HP;
 
     nationGold = {
         ...nationGold,

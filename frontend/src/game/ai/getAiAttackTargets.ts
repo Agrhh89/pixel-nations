@@ -1,7 +1,7 @@
 import type { Cell } from "../types";
 import { canAttackCell } from "../rules/canAttackCell";
 
-import { PLAYER_COUNTRY } from "../config/gameConfig";
+import { PLAYER_COUNTRY } from "@/game/config";
 
 export function getAiAttackTargets(
     map: Cell[][],

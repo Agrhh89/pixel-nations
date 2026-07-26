@@ -1,88 +1,64 @@
-import { Container, Graphics, Text } from "pixi.js";
-
+import { Container, Graphics } from "pixi.js";
 import type { Cell } from "../types";
+import { getCountryColor } from "../countries";
+import { PIXEL_HP, CELL_SIZE } from "@/game/config";
 
-import { CELL_SIZE } from "../config/gameConfig";
-import { NATION_COLORS } from "../config/nationColors";
+export function drawMap(container: Container, map: Cell[][]): Graphics[][] {
+  container.removeChildren();
+  const cellGraphics: Graphics[][] = [];
 
-export function drawMap(
-    mapLayer: Container,
-    mapData: Cell[][]
-) {
-    const children = mapLayer.removeChildren();
-
-    for (const child of children) {
-        child.destroy();
+  for (let y = 0; y < map.length; y++) {
+    const row: Graphics[] = [];
+    for (let x = 0; x < map[y].length; x++) {
+      const g = new Graphics();
+      drawCell(g, map[y][x]);
+      g.x = x * CELL_SIZE;
+      g.y = y * CELL_SIZE;
+      container.addChild(g);
+      row.push(g);
     }
+    cellGraphics.push(row);
+  }
 
-    for (let y = 0; y < mapData.length; y++) {
-        for (let x = 0; x < mapData[y].length; x++) {
+  return cellGraphics;
+}
 
-            const cell = mapData[y][x];
+export function drawCell(g: Graphics, cell: Cell) {
+  g.clear();
 
-            const pixel = new Graphics();
+  const color = cell.owner ? getCountryColor(cell.owner) : "#333333";
 
-            let color = 0x333333;
+  // Основная заливка
+  g.rect(0, 0, CELL_SIZE, CELL_SIZE);
+  g.fill(color);
 
-            if (cell.owner) {
-                color =
-                    NATION_COLORS[cell.owner] ??
-                    0x333333;
-            }
+  // Обводка
+  g.rect(0, 0, CELL_SIZE, CELL_SIZE);
+  g.stroke({ width: 1, color: 0x1f2937 });
 
-            pixel
-                .rect(
-                    x * CELL_SIZE,
-                    y * CELL_SIZE,
-                    CELL_SIZE - 1,
-                    CELL_SIZE - 1
-                )
-                .fill(color);
+  // Затемнение при повреждении (чем меньше HP, тем темнее)
+  if (cell.owner && cell.hp < PIXEL_HP) {
+    const damageRatio = 1 - cell.hp / PIXEL_HP;
+    g.rect(0, 0, CELL_SIZE, CELL_SIZE);
+    g.fill({ color: 0x000000, alpha: damageRatio * 0.5 });
+  }
 
-            mapLayer.addChild(pixel);
+  // Полоска HP снизу (3px) — видна только у занятых клеток
+  if (cell.owner) {
+    const hpRatio = cell.hp / PIXEL_HP;
+    const barWidth = Math.max(0, CELL_SIZE * hpRatio);
 
-            if (!cell.owner) {
-                continue;
-            }
+    // Фон полоски
+    g.rect(0, CELL_SIZE - 3, CELL_SIZE, 3);
+    g.fill(0x000000);
 
-            let hpColor = "#22c55e";
+    // Заполнение цветом: зелёный / жёлтый / красный
+    if (barWidth > 0) {
+      const barColor =
+        hpRatio > 0.6 ? 0x22c55e : hpRatio > 0.3 ? 0xeab308 : 0xef4444;
 
-            if (cell.hp <= 1) {
-                hpColor = "#ef4444";
-            } else if (cell.hp <= 2) {
-                hpColor = "#f97316";
-            } else if (cell.hp <= 3) {
-                hpColor = "#eab308";
-            }
-
-            const hpText = new Text({
-                text: String(cell.hp),
-                style: {
-                    fill: hpColor,
-                    fontSize: 8,
-                },
-            });
-
-            hpText.x = x * CELL_SIZE + 2;
-            hpText.y = y * CELL_SIZE + 1;
-
-            mapLayer.addChild(hpText);
-
-            if (cell.isCapital) {
-
-                const capitalText = new Text({
-                    text: "★",
-                    style: {
-                        fill: "#ffd700",
-                        fontSize: 10,
-                    },
-                });
-
-                capitalText.x = x * CELL_SIZE;
-                capitalText.y = y * CELL_SIZE - 2;
-
-                mapLayer.addChild(capitalText);
-            }
-        }
+      g.rect(0, CELL_SIZE - 3, barWidth, 3);
+      g.fill(barColor);
     }
+  }
 }
